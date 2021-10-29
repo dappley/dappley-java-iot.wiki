@@ -377,7 +377,6 @@ The return value ContractQueryResult contains the resultKey/resultValue fields. 
 
 > com.dappley.android.sdk.Dappley#sendBleDeviceTransaction(String fromAddress, String toAddress, BigInteger amount,  BigInteger tip, DeviceService deviceService)
 
-从向进行定额转账，其中：
 Transfer a specified amount from fromAddress to toAddress, where:
 - toAddress is the receiving address;
 - amount is the transfer amount, which refers to the token transferred from fromAddress to the receiving address;
@@ -568,5 +567,5 @@ The return value is the DeviceResult signature value and the device data object.
 
 
 
-## 开发者Demo
+## Demo for developer
 [The wallet SDK](https://github.com/dappley/dappley-java/tree/master/android/DappleyAndroid/app)project contains examples of interface usage provided by dappley-android-sdk, and developers can download the project for experience.
