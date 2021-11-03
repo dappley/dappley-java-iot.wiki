@@ -511,7 +511,7 @@ Log.info(TAG, "contractQuery3: resultKey: " + contractQueryResult.getResultKey()
 Return value
 - The return value ContractQueryResult contains the resultKey/resultValue fields. If a field is empty, it means that the corresponding data does not exist in the chain.
 
-### (Other APIs for bluetooth wallet)
+## Other APIs for bluetooth wallet
 
 ### New hardware wallet object
 > com.dappley.java.core.service#DeviceWalletService(DeviceService deviceService)
