@@ -95,6 +95,59 @@ Wallet wallet = Dappley.createWallet(MnemonicLanguage.ZH_TW);
 The mnemonic phrase consists of 12 words with 11 spaces. Developers should remind users to store mnemonic words and private key information correctly. If necessary, users should confirm the wallet generation operation, such as: app scramble the mnemonic words to allow users to reorder them, let users retype first N digits of the private key, etc. These ways confirm that the user’s operation is cautious and effective.
 The basic management of wallet information needs to be done by the developer. The SDK provides  interfaces for wallet encryption and decryption. Do not store the wallet information in plaintext on the device.
 
+### Scan for Bluetooth wallet devices
+> com.dappley.android.bleservice.service#scanBtDevices(ScanCallback scanCallback)
+
+Used to discover surrounding Bluetooth devices.
+
+Parameters:
+- scanCallback is the Bluetooth scan callback object.
+
+### Stop scanning for Bluetooth wallet devices
+> com.dappley.android.bleservice.service#stopScanBtDevices(ScanCallback scanCallback)
+
+Stop scanning for surrounding Bluetooth devices.
+
+Parameters:
+- scanCallback is the Bluetooth scan callback object.
+
+### Connect a Bluetooth device
+> com.dappley.android.bleservice.service#connect(final String address)
+
+The wallet service object connects to Bluetooth devices.
+
+Parameters:
+- address is the Bluetooth device address;
+
+### Initialize  Bluetooth device
+> com.dappley.android.bleservice.service#initialize(final String address)
+
+The wallet service object initializes the Bluetooth device.
+
+Parameters:
+- address is the Bluetooth device address;
+
+```java
+        public void onServiceConnected(ComponentName componentName, IBinder service) {
+            btWalletService = ((BleWalletService.LocalBinder) service).getService();
+            btWalletService.registerWalletCb(walletCallback);
+            runOnUiThread(()-> {
+                btWalletService.initialize(wallet.getBtAddress());
+            });
+        }
+```
+
+### Get the public key of Bluetooth wallet
+> com.dappley.android.bleservice.service#readWalletPublicKey(String address)
+
+Initiate an application to obtain the public key to the Bluetooth wallet service object
+
+Parameters:
+- address is the wallet address;
+
+Return value:
+- The return value is a CompletableFuture public key object.
+
 ### Recover a wallet from mnemonic
 
 > com.dappley.android.sdk.Dappley#importWalletFromMnemonic(String mnemonic)
@@ -201,13 +254,17 @@ It query list information of UTXO by account, and call this interface to display
 ```java
 List<Utxo> utxos = Dappley.getUtxos(wallet.getAddress(), 1, 10);
 ```
-The return value is a list of Utxo items, including transaction id, public key hash, quantity and index value.
+
+Return value
+- The return value is a list of Utxo items, including transaction id, public key hash, quantity and index value.
 
 ### Start a normal transfer
 
 > com.dappley.android.sdk.Dappley#sendTransaction(String fromAddress, String toAddress, BigInteger amount, BigInteger privateKey, BigInteger tip)
 
-Transfer a specified amount from fromAddress to toAddress, where:
+Transfer a specified amount from fromAddress to toAddress.
+
+Parameters:
 - toAddress is the receiving address;
 - amount is the amount of transaction;
 - tip is the transaction fee, currently there is no limit.
@@ -224,14 +281,17 @@ try {
 }
 ```
 
-When the return value is true, the transfer is successful.  After the transfer is submitted to the chain node, it needs to go through the verification and packaging stage, which is time-consuming and cannot be evaluated. 
-Therefore, it only means that the data has been submitted to the chain node, and the balance and receiving account may not change in time. , The developer needs to show prompting information on the user side.
-The transfer process may be affected by network communication. It is recommended to handle exceptions.
+Return value
+- When the return value is true, the transfer is successful.  After the transfer is submitted to the chain node, it needs to go through the verification and packaging stage, which is time-consuming and cannot be evaluated. 
+- Therefore, it only means that the data has been submitted to the chain node, and the balance and receiving account may not change in time. , The developer needs to show prompting information on the user side.
+- The transfer process may be affected by network communication. It is recommended to handle exceptions.
 
 ### Start a transfer of smart contract
 > com.dappley.android.sdk.Dappley#sendTransactionWithContract(String fromAddress, String contractAddress, BigInteger fee, BigInteger privateKey, BigInteger tip, BigInteger gasLimit, BigInteger gasPrice, String contract)
 
-Call contract from fromAddress, where:
+Call contract from fromAddress.
+
+Parameters:
 - contractAddress is the contract address;
 - contract is the content of smart contract;
 - fee is the amount of transfer, which is transferred from the fromAddress to the contract account;
@@ -256,8 +316,79 @@ try {
 }
 ```
 
-If the content of the contract is a contract deployment script, and the contract can be successfully deployed, the return value SendTxResult  will contain generatedContractAddress, which is the contract account address corresponding to the subordinate contract in the chain.
-The generatedContractAddress in the return value of normal transfer is empty.
+Return value
+- If the content of the contract is a contract deployment script, and the contract can be successfully deployed, the return value SendTxResult  will contain generatedContractAddress, which is the contract account address corresponding to the subordinate contract in the chain.
+- The generatedContractAddress in the return value of normal transfer is empty.
+
+### Start a transfer from bluetooth wallet 
+
+> com.dappley.android.sdk.Dappley#sendBleDeviceTransaction(String fromAddress, String toAddress, BigInteger amount,  BigInteger tip, DeviceService deviceService)
+
+Transfer a specified amount from fromAddress to toAddress.
+
+Parameters:
+- toAddress is the receiving address;
+- amount is the transfer amount, which refers to the token transferred from fromAddress to the receiving address;
+- tip is the transaction fee;
+- deviceService is a hardware service.
+
+```java
+SendTxResult sendTxResult = null;
+try {
+	BigInteger tip = new BigInteger(String.valueOf(barTip.getProgress() + SEEK_BAR_OFFSET));
+	DeviceService deviceService = new BleDeviceService(wallet, bleWalletService);
+	sendTxResult = Dappley.sendBleDeviceTransaction(wallet.getAddress(), toAddress, amount, tip, deviceService);
+} catch (Exception e) {
+	Log.e(TAG, "transfer: ", e);
+}
+```
+
+Return value
+- If the return value is true, the transfer is successful. The transfer process may be affected by network communication. It is recommended to handle exceptions.
+
+### Start a transfer of smart contract from bluetooth wallet
+> com.dappley.android.sdk.Dappley#sendBleDeviceTransactionWithContract(String fromAddress, String toAddress, BigInteger amount,  BigInteger tip, String contract, DeviceService deviceService) 
+
+Call contract from fromAddress.
+
+Parameters:
+- toAddress is the receiving address;
+- amount is the transfer amount, which refers to the token transferred from fromAddress to the receiving address;
+- tip is the transaction fee, currently there is no restriction;
+- contract is the content of the contract ;
+- deviceService is a hardware service.
+
+Return value
+- If the return value is true, the transfer is successful.
+
+### Start a transfer of smart contract template from Bluetooth wallet
+> com.dappley.android.sdk.Dappley#sendBleDeviceDataTransactionWithContract(String fromAddress, String toAddress, BigInteger amount,  BigInteger tip, BigInteger gasLimit, BigInteger gasPrice, String contractTpl, DeviceService deviceService) 
+
+Fill in the contractTpl template with the data generated by the device , and then call the filled contract from fromAddress.
+
+Parameters:
+- toAddress is the receiving address;
+- amount is the transfer amount, which refers to the token transferred from fromAddress to the receiving address;
+- tip is the transaction fee, currently there is no restriction;
+- gasLimit is the maximum amount of gas that is expected to be burned for contract execution;
+- gasPrice is the gas unit price used for contract execution;
+- contractTpl is a contract template;
+- deviceService is a hardware service.
+
+```java
+SendTxResult sendTxResult = null;
+try {
+	BigInteger tip = BigInteger.ZERO;
+
+	BleDeviceService bleDeviceService = new BleDeviceService(wallet, bleWalletService);
+	sendTxResult = Dappley.sendBleDeviceDataTransactionWithContract(wallet.getAddress(), contractAddressStep, baseFee, tip, gasLimit, gasPrice, contractTpl, bleDeviceService);
+} catch (Exception e) {
+	Log.e(TAG, "sendBleDeviceDataTransactionWithContract: ", e);
+}
+```
+
+Return value
+- If the return value is true, the transfer is successful.
 
 ### Registere wallet address
 
@@ -269,7 +400,8 @@ If the APP adopts the Dappley.DataMode.LOCAL_STORAGE mode, this interface should
 Dappley.addAddress(wallet.getAddress());
 ```
 
-This interface is usually called when the user creates a new wallet or imports a wallet.
+Return value
+- This interface is usually called when the user creates a new wallet or imports a wallet.
 
 ### Remove wallet address
 
@@ -293,15 +425,12 @@ It is recommended that the App asks user to enter the password in real time, and
 
 > com.dappley.android.sdk.Dappley#decryptWallet(Wallet wallet, String password)
 
-APP calls this interface to restore encrypted wallet data into Wallet objects. Method parameters:
+APP calls this interface to restore encrypted wallet data into Wallet objects.
 
+Parameters:
 1. wallet: The wallet object generated by the encryptWallet interface, in which the wallet and private key fields are empty, but the field of private key cipher generally have content;
 2. password: Should be consistent with the password in the encryptWallet interface.
 
-The return value (private key or mnemonic in the wallet) may be of two types:：
-
-1. null: indicates that the password is incorrect and wallet cannot be decrypted;
-2. not null : Indicates that the password is correct and the information of wallet has been decrypted successfully.
 
 Example :
 
@@ -313,6 +442,11 @@ if (wallet == null || wallet.getPrivateKey() == null) {
 }
 ```
 
+Return value
+The return value (private key or mnemonic in the wallet) may be of two types:：
+
+1. null: indicates that the password is incorrect and wallet cannot be decrypted;
+2. not null : Indicates that the password is correct and the information of wallet has been decrypted successfully.
 
 ### Evaluate the amount of Gas required for contract execution
 
@@ -332,7 +466,8 @@ if (gasLimit != null) {
 }
 ```
 
-The estimateGas interface is usually called to evaluate the approximate amount of Gas during the construction of a smart contract transaction, and then the return value gasLimit is used as the parameter GasLimit for building a smart contract transaction.
+Return value
+- The estimateGas interface is usually called to evaluate the approximate amount of Gas during the construction of a smart contract transaction, and then the return value gasLimit is used as the parameter GasLimit for building a smart contract transaction.
 
 ### Query Gas Unit Price
 
@@ -345,13 +480,20 @@ BigInteger gasPrice = Dappley.getGasPrice();
 Log.info(TAG, "gasPrice: " + gasPrice.toString());
 ```
 
-Usually, the getGasPrice interface is called to query the current GasPrice when the smart contract transaction is constructed, and then the return value is used as the parameter GasPrice for constructing the smart contract transaction.
+Return value
+- Usually, the getGasPrice interface is called to query the current GasPrice when the smart contract transaction is constructed, and then the return value is used as the parameter GasPrice for constructing the smart contract transaction.
 
 ### Query the data in the contract
 
 > com.dappley.android.sdk.Dappley#contractQuery(String contractAddress, String key, String value)
 
-To query the data stored in the contract, the contract address passed in must support data storage (otherwise the data cannot be queried). In the following example, the data has been stored in the blockchain in advance through the put method of the contract. 
+To query the data stored in the contract, the contract address passed in must support data storage (otherwise the data cannot be queried).
+
+There are two supported query methods:
+- If the key is passed in, the query will be performed according to the key;
+- If the value is passed in, but the key is not passed, the query will be based on the value.
+
+In the following example, the data has been stored in the blockchain in advance through the put method of the contract. 
 Examples:
 
 ```java
@@ -366,85 +508,28 @@ contractQueryResult = Dappley.contractQuery(contractAddress, key, value);
 Log.info(TAG, "contractQuery3: resultKey: " + contractQueryResult.getResultKey() + ",resultValue:" + contractQueryResult.getResultValue());
 ```
 
-There are two supported query methods:
+Return value
+- The return value ContractQueryResult contains the resultKey/resultValue fields. If a field is empty, it means that the corresponding data does not exist in the chain.
 
-- If the key is passed in, the query will be performed according to the key;
-- If the value is passed in, but the key is not passed, the query will be based on the value.
-
-The return value ContractQueryResult contains the resultKey/resultValue fields. If a field is empty, it means that the corresponding data does not exist in the chain.
-
-### Start a transfer from bluetooth wallet 
-
-> com.dappley.android.sdk.Dappley#sendBleDeviceTransaction(String fromAddress, String toAddress, BigInteger amount,  BigInteger tip, DeviceService deviceService)
-
-Transfer a specified amount from fromAddress to toAddress, where:
-- toAddress is the receiving address;
-- amount is the transfer amount, which refers to the token transferred from fromAddress to the receiving address;
-- tip is the transaction fee;
-- deviceService is a hardware service.
-
-```java
-SendTxResult sendTxResult = null;
-try {
-	BigInteger tip = new BigInteger(String.valueOf(barTip.getProgress() + SEEK_BAR_OFFSET));
-	DeviceService deviceService = new BleDeviceService(wallet, bleWalletService);
-	sendTxResult = Dappley.sendBleDeviceTransaction(wallet.getAddress(), toAddress, amount, tip, deviceService);
-} catch (Exception e) {
-	Log.e(TAG, "transfer: ", e);
-}
-```
-
-If the return value is true, the transfer is successful. The transfer process may be affected by network communication. It is recommended to handle exceptions.
-
-### Start a transfer of smart contract from bluetooth wallet
-> com.dappley.android.sdk.Dappley#sendBleDeviceTransactionWithContract(String fromAddress, String toAddress, BigInteger amount,  BigInteger tip, String contract, DeviceService deviceService) 
-
-Call contract from fromAddress, where:
-- toAddress is the receiving address;
-- amount is the transfer amount, which refers to the token transferred from fromAddress to the receiving address;
-- tip为 is the transaction fee, currently there is no restriction;
-- contract is the content of the contract ;
-- deviceService为 is a hardware service.
-
-If the return value is true, the transfer is successful.
-
-### Start a transfer of smart contract template from Bluetooth wallet
-> com.dappley.android.sdk.Dappley#sendBleDeviceDataTransactionWithContract(String fromAddress, String toAddress, BigInteger amount,  BigInteger tip, BigInteger gasLimit, BigInteger gasPrice, String contractTpl, DeviceService deviceService) 
-
-Fill in the contractTpl template with the data generated by the device , and then call the filled contract from fromAddress, where:
-- toAddress is the receiving address;
-- amount is the transfer amount, which refers to the token transferred from fromAddress to the receiving address;
-- tip is the transaction fee, currently there is no restriction;
-- gasLimit is the maximum amount of gas that is expected to be burned for contract execution;
-- gasPrice is the gas unit price used for contract execution;
-- contractTpl is a contract template;
-- deviceService is a hardware service.
-
-```java
-SendTxResult sendTxResult = null;
-try {
-	BigInteger tip = BigInteger.ZERO;
-
-	BleDeviceService bleDeviceService = new BleDeviceService(wallet, bleWalletService);
-	sendTxResult = Dappley.sendBleDeviceDataTransactionWithContract(wallet.getAddress(), contractAddressStep, baseFee, tip, gasLimit, gasPrice, contractTpl, bleDeviceService);
-} catch (Exception e) {
-	Log.e(TAG, "sendBleDeviceDataTransactionWithContract: ", e);
-}
-```
-If the return value is true, the transfer is successful.
+### (Other APIs for bluetooth wallet)
 
 ### New hardware wallet object
 > com.dappley.java.core.service#DeviceWalletService(DeviceService deviceService)
 
-Create wallet service objects with hardware service objects, where:
+Create wallet service objects with hardware service objects.
+
+Parameters:
 - deviceService is a hardware service.
 
-The return value is the hardware wallet service object.
+Return value
+- The return value is the hardware wallet service object.
 
 ### Signs a smart contracts from hardware wallet 
 > com.dappley.java.core.service#newTransaction(List<Utxo> utxos, String toAddress, BigInteger amount, BigInteger tip, BigInteger gasLimit, BigInteger gasPrice, String contract)
 
-The hardware wallet signs the contract, where:
+The hardware wallet signs the contract.
+
+Parameters:
 - utxos is a list of UTXO account objects;
 - toAddress is the receiving address;
 - amount is the transfer amount, which refers to the token transferred from fromAddress to the receiving address;
@@ -460,12 +545,16 @@ List<Utxo> utxos = UtxoManager.getSuitableUtxos(allUtxo, totalCost);
 DeviceWalletService deviceWalletService = new DeviceWalletService(deviceService);
 Transaction transaction = deviceWalletService.newTransaction(utxos, toAddress, amount, tip, gasLimit, gasPrice, contract);
 ```
-The return value is the transaction content that has been signed using the hardware wallet service.
+
+Return value
+- The return value is the transaction content that has been signed using the hardware wallet service.
 
 ###  Signs a smart contracts with device data from hardware wallet 
 > com.dappley.java.core.service#newDeviceDataTransaction(List<Utxo> utxos, String toAddress, BigInteger amount, BigInteger tip, BigInteger gasLimit, BigInteger gasPrice, String contractTemplate)
 
-Fill the contract template with the data generated in the device, and then the hardware wallet signs the contract, where:
+Fill the contract template with the data generated in the device, and then the hardware wallet signs the contract.
+
+Parameters:
 - utxos is a list of UTXO account objects;
 - toAddress is the receiving address;
 - amount is the transfer amount, which refers to the token transferred from fromAddress to the receiving address;
@@ -479,47 +568,15 @@ Fill the contract template with the data generated in the device, and then the h
         DeviceWalletService deviceWalletService = new DeviceWalletService(deviceService);
         Transaction transaction = deviceWalletService.newDeviceDataTransaction(utxos, toAddress, amount, tip, gasLimit, gasPrice, contractTpl);
 ```
-
-The return value is the transaction content that has been signed using the hardware wallet service
-
-### Scan for Bluetooth wallet devices
-> com.dappley.android.bleservice.service#scanBtDevices(ScanCallback scanCallback)
-
-Used to discover surrounding Bluetooth devices, where:
-- scanCallback is the Bluetooth scan callback object.
-
-### Stop scanning for Bluetooth wallet devices
-> com.dappley.android.bleservice.service#stopScanBtDevices(ScanCallback scanCallback)
-
-Stop scanning for surrounding Bluetooth devices, where:
-- scanCallback is the Bluetooth scan callback object.
-
-### Connect a Bluetooth device
-> com.dappley.android.bleservice.service#connect(final String address)
-
-The wallet service object connects to Bluetooth devices, among which:
-- address is the Bluetooth device address;
-
-### Initialize  Bluetooth device
-> com.dappley.android.bleservice.service#initialize(final String address)
-
-The wallet service object initializes the Bluetooth device, where:
-- address is the Bluetooth device address;
-
-```java
-        public void onServiceConnected(ComponentName componentName, IBinder service) {
-            btWalletService = ((BleWalletService.LocalBinder) service).getService();
-            btWalletService.registerWalletCb(walletCallback);
-            runOnUiThread(()-> {
-                btWalletService.initialize(wallet.getBtAddress());
-            });
-        }
-```
+Return value
+- The return value is the transaction content that has been signed using the hardware wallet service
 
 ### Register the callback object to the Bluetooth wallet service object
 > com.dappley.android.bleservice.service#registerWalletCb(BleWalletCallback cb)
 
-Register the callback object to the Bluetooth wallet service object in order to receive the notification of the status change of the Bluetooth wallet, where:
+Register the callback object to the Bluetooth wallet service object in order to receive the notification of the status change of the Bluetooth wallet.
+
+Parameters:
 - cb is the BleWalletCallback callback object for the Bluetooth wallet service .
 
 ```java
@@ -534,35 +591,36 @@ Register the callback object to the Bluetooth wallet service object in order to 
 ###  Unregister the callback object to the Bluetooth wallet service object
 > com.dappley.android.bleservice.service#unRegisterWalletCb(BleWalletCallback cb)
 
-Cancel the callback object registered with the Bluetooth wallet service object, where:
+Cancel the callback object registered with the Bluetooth wallet service object.
+
+Parameters:
 - cb is the BleWalletCallback callback object for the Bluetooth wallet service .
 
-### Get the public key of Bluetooth wallet
-> com.dappley.android.bleservice.service#readWalletPublicKey(String address)
-
-Initiate an application to obtain the public key to the Bluetooth wallet service object, where:
-- address is the wallet address;
-
-The return value is a CompletableFuture public key object.
 
 ### Sign the hash of transfer from Bluetooth wallet
 > com.dappley.android.bleservice.service#signHashData(String address, byte[] hash)
 
-Apply to the Bluetooth wallet service object to sign the transfer or smart contract HASH value, where:
+Apply to the Bluetooth wallet service object to sign the transfer or smart contract HASH value.
+
+Parameters:
 - address is the wallet address;
 - hash is the transaction HASH value.
 
+Return value:
 The return value is a DeviceResult signature value object.
 
 
 ### Sign transfer with device data from Bluetooth wallet
 > com.dappley.android.bleservice.service#signWithDeviceData(String address, List<DeviceInput> inputs)
 
-Apply for a signature to the Bluetooth wallet service object, the signature content is the transfer/smart contract, and the data generated in the device is attached.where:
+Apply for a signature to the Bluetooth wallet service object, the signature content is the transfer/smart contract, and the data generated in the device is attached.
+
+Parameters:
 - address is the wallet address;
 - inputs are the values ​​of the transaction content.
 
-The return value is the DeviceResult signature value and the device data object.
+Return value:
+- The return value is the DeviceResult signature value and the device data object.
 
 
 
